@@ -151,16 +151,36 @@ target_path, template_path = sys.argv[1], sys.argv[2]
 with open(target_path) as f: user = json.load(f)
 with open(template_path) as f: tpl = json.load(f)
 
+def dedup_blocks(blocks):
+    """Drop duplicate blocks while preserving order. Two blocks are
+    duplicates iff their JSON serialization matches exactly — so a
+    user-customized block (different timeout, extra field) stays distinct
+    from the template's vanilla block, but exact re-injection of the same
+    template entries is collapsed."""
+    seen = set()
+    result = []
+    for b in blocks:
+        try:
+            key = json.dumps(b, sort_keys=True)
+        except TypeError:
+            result.append(b)
+            continue
+        if key not in seen:
+            seen.add(key)
+            result.append(b)
+    return result
+
 merged = dict(user)
 for k, v in tpl.items():
     if k == "hooks" and isinstance(v, dict) and isinstance(merged.get(k), dict):
         merged_hooks = dict(merged[k])
         for event, entries in v.items():
             if event in merged_hooks and isinstance(merged_hooks[event], list) and isinstance(entries, list):
-                # Append template hooks after user hooks (preserve user ordering).
-                merged_hooks[event] = merged_hooks[event] + entries
+                # Append template hooks after user hooks, then dedup so
+                # repeated inject runs don't multiply identical entries.
+                merged_hooks[event] = dedup_blocks(merged_hooks[event] + entries)
             else:
-                merged_hooks[event] = entries
+                merged_hooks[event] = dedup_blocks(entries) if isinstance(entries, list) else entries
         merged[k] = merged_hooks
     elif k not in merged:
         merged[k] = v
