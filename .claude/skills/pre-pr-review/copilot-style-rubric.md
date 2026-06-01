@@ -52,9 +52,34 @@ Likely-real findings (in priority of how often Copilot actually flags them):
   within `max_chars` but returns a longer envelope in the JSON branch.)
 - **Missing test assertions** — a test exercises new behavior but doesn't
   assert the property it's supposed to verify.
-- **Doc / comment drift** — comments or docstrings describe behavior that
-  no longer matches the code (renamed tools, removed flags, stale
-  examples).
+- **Missing regression test for the new branch** — the diff adds a
+  defended branch (new `except`, new status mapping, new bound) but no
+  test asserts on the side effect that uniquely characterizes that branch.
+  Trigger: for each new `if`/`except`/return shape in the diff, search the
+  paired test file for an assertion on the distinguishing shape or log
+  event. Drop if found.
+- **Doc / comment drift** — comments, docstrings, README, or PR body
+  describe behavior that no longer matches the code: renamed identifiers,
+  removed flags, stale counts ("N tools"), changed control-flow contracts
+  ("never raises", "atomic"). Trigger: extract concrete claims from
+  touched docs and grep the new code for the matching symbol/value/count.
+- **Inconsistent error contract within one file** — most exits in the
+  module return a structured envelope or a specific status mapping, but
+  one new branch leaks a generic 500 or omits a standard field. Trigger:
+  enumerate sibling error paths in the same file; if ≥2 use the cited
+  shape and the new branch diverges, flag.
+- **Fail-open default on a gating path** — a check meant to deny access
+  silently passes when config is missing, an exception is caught, or a
+  required auth field is absent. Trigger: locate the conditional in the
+  diff; trace the missing-config / exception path; if it reaches the
+  protected operation and the surrounding code documents a denial, flag.
+- **Defensive-shape assumption on external response** — code indexes a
+  deep path on an upstream JSON envelope and assumes every level matches
+  the documented shape, violating a stated "never raises" contract.
+  Trigger: in the diff, find `.get("x").y`, `rows[0]["x"]` without a
+  `len()` guard, `int(env)`/`base64.b64decode(...)` without fallback;
+  confirm the parser isn't wrapped in the module's error-envelope
+  `try/except`.
 - **Dead or misleading code in the changed region** — unused constants
   whose presence implies a mode or feature that doesn't exist.
 - **Logic errors, race conditions, off-by-one, data-loss risk** — flag

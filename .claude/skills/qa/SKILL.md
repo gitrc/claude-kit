@@ -12,7 +12,7 @@ QA is **always parallel, always in subagents**. Do not review files sequentially
 Run `git diff HEAD --stat` and `git status` to identify all modified, added, and untracked files. Keep the raw diff out of the main context — the subagents will read files themselves.
 
 ## Step 2: Fan Out Parallel Reviewers
-Spawn **three Explore subagents concurrently in a single message** (multiple Agent tool calls in one assistant turn). Each gets the same file list and a different lens. Each must return a concise findings report (no raw code, no full diffs).
+Spawn **four Explore subagents concurrently in a single message** (multiple Agent tool calls in one assistant turn). Each gets the same file list and a different lens. Each must return a concise findings report (no raw code, no full diffs).
 
 **Agent 1 — Security & Safety lens:**
 Hunt for injection (SQL, command, XSS), hardcoded secrets or credentials, insecure defaults, unsafe deserialization (pickle, eval, innerHTML), missing input validation at system boundaries, path traversal, unsafe file/network operations, OWASP top 10 issues. Also flag dangerous patterns the security-scanner hook may have missed.
@@ -22,6 +22,9 @@ Hunt for logic errors, off-by-one, null/undefined access, race conditions, missi
 
 **Agent 3 — Architecture, Quality & Production Standards lens:**
 Hunt for dead code, unused imports, DRY violations, unclear naming, speculative abstractions. Verify production standards from CLAUDE.md: structured logging (not `print()`), env-based config, structured arg parsing, explicit deps, virtual env for Python. Check coupling and dependency direction. Flag breaking API contract changes.
+
+**Agent 4 — Reviewer-bot lens:**
+Hunt for the top patterns external PR reviewers (GitHub PR Copilot, SonarCloud) reliably flag — the goal is to catch them locally before a review round burns on them. Read `qa-review-patterns.md` (in this skill directory) and scan the diff for each of patterns P1–P5: doc/code drift, inconsistent error contract within one file, fail-open default on a gating path, missing regression test for a new branch, defensive-shape assumption on an external response. Apply each pattern's verification recipe before flagging — silence is correct for unverifiable concerns. Skip deterministic Sonar-style smells (S1192, S108, etc.); the `sonar-mirror.sh` hook handles those.
 
 Each agent's prompt must instruct it to:
 - Read full files for context (not just diffs)
