@@ -48,4 +48,16 @@ while read -r local_ref local_sha remote_ref remote_sha; do
 
 done
 
+# 3. Advisory reviewer-bot checks (mirror the rules external PR reviewers
+#    flag most often). Advisory only — never block the push.
+repo_root=$(git rev-parse --show-toplevel 2>/dev/null || echo "")
+if [ -n "$repo_root" ]; then
+  for advisory in sonar-mirror.sh pr-doc-drift.sh; do
+    hook="$repo_root/.claude/hooks/$advisory"
+    if [ -x "$hook" ]; then
+      "$hook" || true
+    fi
+  done
+fi
+
 exit 0
